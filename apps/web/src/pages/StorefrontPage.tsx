@@ -352,6 +352,7 @@ export const StorefrontPage: React.FC = () => {
       setMyOrders((prev) => [data.order, ...prev]);
       setCart({ items: [], subtotalInr: 0, taxInr: 0, totalInr: 0 });
       setStatusMsg(`Order ${data.order.orderNumber} sent to kitchen!`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setStatusMsg(err instanceof ApiError ? err.message : 'Order failed');
     }
@@ -524,6 +525,122 @@ export const StorefrontPage: React.FC = () => {
           </Card>
         )}
 
+        {myOrders.length > 0 && (
+          <Card className="p-5 space-y-3 border-slate-300">
+            <h2 className="text-sm font-semibold text-slate-900">Your Orders (Live)</h2>
+            <div className="divide-y divide-slate-100 space-y-2">
+              {myOrders.map((o) => {
+                const elapsedMs = nowMs - new Date(o.createdAt).getTime();
+                const remainingMs = Math.max(0, 5 * 60 * 1000 - elapsedMs);
+                const canCancel =
+                  ['PLACED', 'ACCEPTED', 'PREPARING'].includes(o.status) && remainingMs > 0;
+                const mins = Math.floor(remainingMs / 60000);
+                const secs = Math.floor((remainingMs % 60000) / 1000);
+
+                return (
+                  <div key={o.id} className="pt-2.5 flex items-center justify-between gap-3 text-xs">
+                    <div>
+                      <div className="font-mono font-semibold text-slate-900">{o.orderNumber}</div>
+                      <div className="text-slate-500">
+                        {o.items.map((i) => `${i.quantity}x ${i.productNameSnap}`).join(', ')}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {canCancel && (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => handleCancelOrder(o.id)}
+                        >
+                          Cancel ({mins}:{secs.toString().padStart(2, '0')})
+                        </Button>
+                      )}
+                      <Badge
+                        tone={
+                          o.status === 'SERVED'
+                            ? 'success'
+                            : o.status === 'CANCELLED'
+                              ? 'danger'
+                              : 'warning'
+                        }
+                      >
+                        {o.status}
+                      </Badge>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        )}
+
+        {myBills.length > 0 && (
+          <Card className="p-5 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <Receipt className="h-4 w-4" /> Your Bill
+            </div>
+            {myBills.map((b) => (
+              <div key={b.id} className="space-y-2 border-t pt-3 text-xs">
+                <div className="flex justify-between">
+                  <span className="font-medium text-slate-900">{b.invoiceNumber}</span>
+                  <Badge tone={b.status === 'PAID' ? 'success' : 'warning'}>{b.status}</Badge>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>Total Payable (incl. tax)</span>
+                  <span className="font-semibold text-slate-900">₹{(b.totalInr / 100).toFixed(2)}</span>
+                </div>
+                {b.status === 'APPROVED' && (
+                  <Button size="sm" className="w-full" onClick={() => handleInitiatePayment(b.id)}>
+                    Pay Bill Now
+                  </Button>
+                )}
+              </div>
+            ))}
+          </Card>
+        )}
+
+        {(hasPaidBill || myOrders.some((o) => o.status === 'SERVED')) && !feedbackSent && (
+          <Card className="p-5 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              Rate Your Experience
+            </div>
+            <div className="flex gap-1">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  onClick={() => setRating(n)}
+                  className={`p-1 ${n <= rating ? 'text-amber-500' : 'text-slate-300'}`}
+                >
+                  <Star className="h-5 w-5 fill-current" />
+                </button>
+              ))}
+            </div>
+            {suggestions.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {suggestions.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setComment(s)}
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-100"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+            <Input
+              placeholder="Write or edit your comment..."
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+            />
+            <Button size="sm" variant="secondary" onClick={handleSubmitFeedback}>
+              Submit Feedback
+            </Button>
+          </Card>
+        )}
+
         {/* Dietary & Category Filter Bar (only show filters that have items) */}
         {(showDietFilter || nonEmptyCategories.length > 1) && (
           <div className="space-y-2">
@@ -641,122 +758,6 @@ export const StorefrontPage: React.FC = () => {
             </div>
             <Button className="w-full" onClick={handlePlaceOrder}>
               Place Order
-            </Button>
-          </Card>
-        )}
-
-        {myOrders.length > 0 && (
-          <Card className="p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-slate-900">Your Orders (Live)</h2>
-            <div className="divide-y divide-slate-100 space-y-2">
-              {myOrders.map((o) => {
-                const elapsedMs = nowMs - new Date(o.createdAt).getTime();
-                const remainingMs = Math.max(0, 5 * 60 * 1000 - elapsedMs);
-                const canCancel =
-                  ['PLACED', 'ACCEPTED', 'PREPARING'].includes(o.status) && remainingMs > 0;
-                const mins = Math.floor(remainingMs / 60000);
-                const secs = Math.floor((remainingMs % 60000) / 1000);
-
-                return (
-                  <div key={o.id} className="pt-2.5 flex items-center justify-between gap-3 text-xs">
-                    <div>
-                      <div className="font-medium text-slate-900">{o.orderNumber}</div>
-                      <div className="text-slate-500">
-                        {o.items.map((i) => `${i.quantity}x ${i.productNameSnap}`).join(', ')}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {canCancel && (
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          onClick={() => handleCancelOrder(o.id)}
-                        >
-                          Cancel ({mins}:{secs.toString().padStart(2, '0')})
-                        </Button>
-                      )}
-                      <Badge
-                        tone={
-                          o.status === 'SERVED'
-                            ? 'success'
-                            : o.status === 'CANCELLED'
-                              ? 'danger'
-                              : 'warning'
-                        }
-                      >
-                        {o.status}
-                      </Badge>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-        )}
-
-        {myBills.length > 0 && (
-          <Card className="p-5 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Receipt className="h-4 w-4" /> Your Bill
-            </div>
-            {myBills.map((b) => (
-              <div key={b.id} className="space-y-2 border-t pt-3 text-xs">
-                <div className="flex justify-between">
-                  <span className="font-medium text-slate-900">{b.invoiceNumber}</span>
-                  <Badge tone={b.status === 'PAID' ? 'success' : 'warning'}>{b.status}</Badge>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>Total Payable (incl. tax)</span>
-                  <span className="font-semibold text-slate-900">₹{(b.totalInr / 100).toFixed(2)}</span>
-                </div>
-                {b.status === 'APPROVED' && (
-                  <Button size="sm" className="w-full" onClick={() => handleInitiatePayment(b.id)}>
-                    Pay Bill Now
-                  </Button>
-                )}
-              </div>
-            ))}
-          </Card>
-        )}
-
-        {(hasPaidBill || myOrders.some((o) => o.status === 'SERVED')) && !feedbackSent && (
-          <Card className="p-5 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              Rate Your Experience
-            </div>
-            <div className="flex gap-1">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  onClick={() => setRating(n)}
-                  className={`p-1 ${n <= rating ? 'text-amber-500' : 'text-slate-300'}`}
-                >
-                  <Star className="h-5 w-5 fill-current" />
-                </button>
-              ))}
-            </div>
-            {suggestions.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {suggestions.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setComment(s)}
-                    className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-100"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            )}
-            <Input
-              placeholder="Write or edit your comment..."
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-            />
-            <Button size="sm" variant="secondary" onClick={handleSubmitFeedback}>
-              Submit Feedback
             </Button>
           </Card>
         )}
