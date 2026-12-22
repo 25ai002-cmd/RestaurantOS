@@ -44,6 +44,8 @@ export const TablesTab: React.FC = () => {
   const [tableNumber, setTableNumber] = useState('');
   const [capacity, setCapacity] = useState('4');
   const [tableCount, setTableCount] = useState('1');
+  const [editingTable, setEditingTable] = useState<{ id: string; tableNumber: string; capacity: number } | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const branchesQuery = useQuery({
     queryKey: ['branches'],
@@ -81,12 +83,19 @@ export const TablesTab: React.FC = () => {
   });
 
   const renameTable = useMutation({
-    mutationFn: ({ id, newNumber }: { id: string; newNumber: string }) =>
+    mutationFn: ({ id, newNumber, capacity: newCap }: { id: string; newNumber: string; capacity: number }) =>
       apiFetch(`/api/v1/tables/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ tableNumber: newNumber }),
+        body: JSON.stringify({ tableNumber: newNumber, capacity: newCap }),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tables'] }),
+    onSuccess: () => {
+      setEditingTable(null);
+      setEditError(null);
+      queryClient.invalidateQueries({ queryKey: ['tables'] });
+    },
+    onError: (err) => {
+      setEditError(err instanceof Error ? err.message : 'Could not update table');
+    },
   });
 
   const rotateQr = useMutation({
@@ -172,14 +181,12 @@ export const TablesTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          const next = window.prompt('Enter new table number:', t.tableNumber);
-                          if (next && next.trim() && next.trim() !== t.tableNumber) {
-                            renameTable.mutate({ id: t.id, newNumber: next.trim() });
-                          }
+                          setEditError(null);
+                          setEditingTable({ id: t.id, tableNumber: t.tableNumber, capacity: t.capacity });
                         }}
                         className="mt-0.5 text-[11px] font-normal text-slate-500 underline hover:text-slate-900"
                       >
-                        Rename
+                        Edit / Rename
                       </button>
                     </td>
                     <td className="px-5 py-3 text-slate-700">{t.branch.name}</td>
@@ -234,6 +241,74 @@ export const TablesTab: React.FC = () => {
           </table>
         </div>
       </Card>
+
+      {editingTable && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+          <Card className="w-full max-w-sm p-6 space-y-4 shadow-xl">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">Edit Dining Table</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Update the table number or seating capacity.
+              </p>
+            </div>
+
+            {editError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {editError}
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!editingTable.tableNumber.trim()) return;
+                renameTable.mutate({
+                  id: editingTable.id,
+                  newNumber: editingTable.tableNumber.trim(),
+                  capacity: Number(editingTable.capacity) || 1,
+                });
+              }}
+              className="space-y-4"
+            >
+              <Input
+                label="Table Number"
+                value={editingTable.tableNumber}
+                onChange={(e) =>
+                  setEditingTable((prev) => (prev ? { ...prev, tableNumber: e.target.value } : null))
+                }
+                required
+                autoFocus
+              />
+              <Input
+                label="Seating Capacity"
+                type="number"
+                min={1}
+                max={50}
+                value={String(editingTable.capacity)}
+                onChange={(e) =>
+                  setEditingTable((prev) =>
+                    prev ? { ...prev, capacity: Number(e.target.value) || 1 } : null,
+                  )
+                }
+                required
+              />
+              <div className="flex justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setEditingTable(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" loading={renameTable.isPending}>
+                  Save Changes
+                </Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
     </div>
   );
 };
