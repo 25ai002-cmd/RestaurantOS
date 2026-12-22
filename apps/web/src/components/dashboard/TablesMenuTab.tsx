@@ -318,6 +318,7 @@ export const MenuTab: React.FC = () => {
   const [catName, setCatName] = useState('');
   const [prodCatId, setProdCatId] = useState('');
   const [prodName, setProdName] = useState('');
+  const [prodDescription, setProdDescription] = useState('');
   const [prodPriceRupees, setProdPriceRupees] = useState('');
   const [dietaryType, setDietaryType] = useState<'VEG' | 'NON_VEG' | 'VEGAN'>('VEG');
   const [selectedDishes, setSelectedDishes] = useState<Record<string, number>>({});
@@ -359,12 +360,14 @@ export const MenuTab: React.FC = () => {
         body: JSON.stringify({
           categoryId: prodCatId || menuQuery.data?.[0]?.id,
           name: prodName,
+          description: prodDescription.trim() || undefined,
           basePriceInr: Math.round(Number(prodPriceRupees) * 100),
           dietaryType,
         }),
       }),
     onSuccess: () => {
       setProdName('');
+      setProdDescription('');
       setProdPriceRupees('');
       queryClient.invalidateQueries({ queryKey: ['tenant-menu'] });
       queryClient.invalidateQueries({ queryKey: ['onboarding-status'] });
@@ -385,6 +388,7 @@ export const MenuTab: React.FC = () => {
       const items = PRESET_DISHES.filter((d) => selectedDishes[d.id] !== undefined).map((d) => ({
         categoryName: d.categoryName,
         name: d.name,
+        description: d.description,
         basePriceInr: Math.round((selectedDishes[d.id] ?? d.defaultPriceRupees) * 100),
         dietaryType: d.dietaryType,
       }));
@@ -732,6 +736,14 @@ export const MenuTab: React.FC = () => {
               onChange={(e) => setProdName(e.target.value)}
               required
             />
+            <div className="col-span-2">
+              <Input
+                label="Ingredients / Made With (optional)"
+                placeholder="Made with paneer, capsicum, onions & spices"
+                value={prodDescription}
+                onChange={(e) => setProdDescription(e.target.value)}
+              />
+            </div>
             <Input
               label="Price (INR ₹)"
               type="number"
