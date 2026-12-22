@@ -4,12 +4,17 @@ import { AppError } from '../utils/errors.js';
 
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
   if (err instanceof ZodError) {
+    const fieldErrors = err.flatten().fieldErrors;
+    const firstIssue = err.issues[0];
+    const friendlyMessage = firstIssue
+      ? `${firstIssue.path.join('.') || 'field'}: ${firstIssue.message}`
+      : 'Invalid request payload';
     res.status(400).json({
       success: false,
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'Invalid request payload',
-        details: err.flatten().fieldErrors,
+        message: friendlyMessage,
+        details: fieldErrors,
       },
     });
     return;

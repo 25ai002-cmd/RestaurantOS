@@ -245,8 +245,10 @@ export const DashboardPage: React.FC = () => {
                           required
                         />
                         <Input
-                          label="Password"
+                          label="Password (min 8 chars)"
                           type="password"
+                          minLength={8}
+                          placeholder="Min 8 characters"
                           value={staffPassword}
                           onChange={(e) => setStaffPassword(e.target.value)}
                           required
