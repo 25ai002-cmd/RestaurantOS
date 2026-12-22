@@ -43,6 +43,7 @@ export const TablesTab: React.FC = () => {
   const [branchId, setBranchId] = useState('');
   const [tableNumber, setTableNumber] = useState('');
   const [capacity, setCapacity] = useState('4');
+  const [tableCount, setTableCount] = useState('1');
 
   const branchesQuery = useQuery({
     queryKey: ['branches'],
@@ -64,12 +65,14 @@ export const TablesTab: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({
           branchId: branchId || branchesQuery.data?.[0]?.id,
-          tableNumber,
+          tableNumber: tableNumber.trim() || 'T-01',
           capacity: Number(capacity),
+          count: Number(tableCount) || 1,
         }),
       }),
     onSuccess: () => {
       setTableNumber('');
+      setTableCount('1');
       queryClient.invalidateQueries({ queryKey: ['tables'] });
       queryClient.invalidateQueries({ queryKey: ['onboarding-status'] });
     },
@@ -89,7 +92,7 @@ export const TablesTab: React.FC = () => {
             e.preventDefault();
             createTable.mutate();
           }}
-          className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-4 items-end"
+          className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-5 items-end"
         >
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1.5">Branch</label>
@@ -106,11 +109,11 @@ export const TablesTab: React.FC = () => {
             </select>
           </div>
           <Input
-            label="Table Number"
+            label={Number(tableCount) > 1 ? 'Start Table No.' : 'Table Number'}
             placeholder="T-01"
             value={tableNumber}
             onChange={(e) => setTableNumber(e.target.value)}
-            required
+            required={Number(tableCount) <= 1}
           />
           <Input
             label="Capacity"
@@ -120,9 +123,18 @@ export const TablesTab: React.FC = () => {
             onChange={(e) => setCapacity(e.target.value)}
             required
           />
+          <Input
+            label="No. of Tables"
+            type="number"
+            min={1}
+            max={100}
+            value={tableCount}
+            onChange={(e) => setTableCount(e.target.value)}
+            required
+          />
           <Button type="submit" loading={createTable.isPending}>
             <Plus className="h-4 w-4" />
-            Create Table
+            {Number(tableCount) > 1 ? `Create ${tableCount} Tables` : 'Create Table'}
           </Button>
         </form>
       </Card>

@@ -98,8 +98,9 @@ tablesRouter.get(
 
 const createTableSchema = z.object({
   branchId: z.string().uuid(),
-  tableNumber: z.string().trim().min(1).max(30),
+  tableNumber: z.string().trim().max(30).optional().default('T-01'),
   capacity: z.coerce.number().int().min(1).max(50).default(4),
+  count: z.coerce.number().int().min(1).max(100).default(1),
 });
 
 tablesRouter.post(
@@ -109,30 +110,74 @@ tablesRouter.post(
     try {
       const restaurantId = req.tenant!.restaurantId;
       const input = createTableSchema.parse(req.body);
+      const rawStart = input.tableNumber || 'T-01';
 
-      const table = await withTenantScope(restaurantId, async (tx) => {
+      const createdTables = await withTenantScope(restaurantId, async (tx) => {
         const branch = await tx.branch.findFirst({
           where: { id: input.branchId, restaurantId },
         });
         if (!branch) throw new NotFoundError('Branch not found');
 
-        const existing = await tx.restaurantTable.findUnique({
-          where: { branchId_tableNumber: { branchId: input.branchId, tableNumber: input.tableNumber } },
-        });
-        if (existing) throw new ConflictError(`Table ${input.tableNumber} already exists in this branch`);
+        if (input.count === 1) {
+          const existing = await tx.restaurantTable.findUnique({
+            where: { branchId_tableNumber: { branchId: input.branchId, tableNumber: rawStart } },
+          });
+          if (existing) throw new ConflictError(`Table ${rawStart} already exists in this branch`);
 
-        return tx.restaurantTable.create({
-          data: {
-            restaurantId,
-            branchId: input.branchId,
-            tableNumber: input.tableNumber,
-            capacity: input.capacity,
-            qrToken: `ros_qr_${generateOpaqueToken(16)}`,
-          },
+          const single = await tx.restaurantTable.create({
+            data: {
+              restaurantId,
+              branchId: input.branchId,
+              tableNumber: rawStart,
+              capacity: input.capacity,
+              qrToken: `ros_qr_${generateOpaqueToken(16)}`,
+            },
+          });
+          return [single];
+        }
+
+        // Bulk creation: parse optional trailing number (e.g. "T-01" -> prefix "T-", start 1, pad 2)
+        const match = rawStart.match(/^(.*?)(\d+)$/);
+        const prefix = match ? match[1] : `${rawStart}-`;
+        let nextNum = match ? Number(match[2]) : 1;
+        const padLen = match ? match[2].length : 2;
+
+        const existingRows = await tx.restaurantTable.findMany({
+          where: { branchId: input.branchId },
+          select: { tableNumber: true },
         });
+        const taken = new Set(existingRows.map((r) => r.tableNumber.toLowerCase()));
+
+        const toCreate: { tableNumber: string }[] = [];
+        while (toCreate.length < input.count) {
+          const candidate = `${prefix}${String(nextNum).padStart(padLen, '0')}`;
+          nextNum++;
+          if (!taken.has(candidate.toLowerCase())) {
+            taken.add(candidate.toLowerCase());
+            toCreate.push({ tableNumber: candidate });
+          }
+        }
+
+        const results = [];
+        for (const item of toCreate) {
+          const t = await tx.restaurantTable.create({
+            data: {
+              restaurantId,
+              branchId: input.branchId,
+              tableNumber: item.tableNumber,
+              capacity: input.capacity,
+              qrToken: `ros_qr_${generateOpaqueToken(16)}`,
+            },
+          });
+          results.push(t);
+        }
+        return results;
       });
 
-      res.status(201).json({ success: true, data: { table } });
+      res.status(201).json({
+        success: true,
+        data: { table: createdTables[0], tables: createdTables },
+      });
     } catch (err) {
       next(err);
     }
