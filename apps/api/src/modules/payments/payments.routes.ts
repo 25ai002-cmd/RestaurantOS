@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router, Request, Response, NextFunction } from 'express';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma, withTenantScope } from '../../db/prisma.js';
 import { authenticate } from '../../middleware/auth.js';
@@ -14,6 +15,39 @@ export function verifyRazorpaySignature(orderId: string, paymentId: string, sign
   const expected = crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
   if (expected.length !== signature.length) return false;
   return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+}
+
+async function freeTableWhenBillPaid(
+  tx: Prisma.TransactionClient,
+  restaurantId: string,
+  tableSessionId: string,
+) {
+  const unpaidCount = await tx.bill.count({
+    where: {
+      restaurantId,
+      tableSessionId,
+      status: { in: ['DRAFT', 'APPROVED', 'PARTIALLY_PAID'] },
+    },
+  });
+  if (unpaidCount > 0) return;
+
+  const session = await tx.tableSession.findFirst({
+    where: { id: tableSessionId, restaurantId },
+    select: { id: true, tableId: true, status: true },
+  });
+  if (!session) return;
+
+  if (session.status !== 'CLOSED') {
+    await tx.tableSession.update({
+      where: { id: session.id },
+      data: { status: 'CLOSED', orderingEnabled: false, closedAt: new Date() },
+    });
+  }
+
+  await tx.restaurantTable.updateMany({
+    where: { id: session.tableId, restaurantId },
+    data: { status: 'AVAILABLE' },
+  });
 }
 
 /**
@@ -101,10 +135,13 @@ paymentsRouter.post('/verify', authenticateCustomer, async (req: Request, res: R
         },
       });
 
-      await tx.bill.update({
+      const updatedBill = await tx.bill.update({
         where: { id: payment.billId },
         data: { status: 'PAID' },
+        select: { tableSessionId: true },
       });
+
+      await freeTableWhenBillPaid(tx, restaurantId, updatedBill.tableSessionId);
 
       return captured;
     });
@@ -162,10 +199,12 @@ paymentsRouter.post('/webhook', async (req: Request, res: Response, next: NextFu
             paidAt: new Date(),
           },
         });
-        await tx.bill.update({
+        const updatedBill = await tx.bill.update({
           where: { id: payment.billId },
           data: { status: 'PAID' },
+          select: { tableSessionId: true },
         });
+        await freeTableWhenBillPaid(tx, payment.restaurantId, updatedBill.tableSessionId);
       } else if (eventType === 'payment.failed') {
         await tx.payment.update({
           where: { id: payment.id },
@@ -219,10 +258,15 @@ paymentsRouter.post(
           },
         });
 
+        const isFullyPaid = amountInr >= bill.totalInr;
         await tx.bill.update({
           where: { id: billId },
-          data: { status: amountInr >= bill.totalInr ? 'PAID' : 'PARTIALLY_PAID' },
+          data: { status: isFullyPaid ? 'PAID' : 'PARTIALLY_PAID' },
         });
+
+        if (isFullyPaid) {
+          await freeTableWhenBillPaid(tx, restaurantId, bill.tableSessionId);
+        }
 
         return p;
       });
