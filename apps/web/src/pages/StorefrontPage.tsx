@@ -287,15 +287,42 @@ export const StorefrontPage: React.FC = () => {
     }
   };
 
+  const ensureTableSession = async (token: string): Promise<string | null> => {
+    if (tableSessionId) return tableSessionId;
+    if (!qrToken) {
+      setStatusMsg('Scan a table QR code (/q/...) to start a dining table session.');
+      return null;
+    }
+    const res = await fetch(`${API_BASE}/api/v1/sessions/join`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ qrToken }),
+    });
+    const joined = await res.json();
+    if (!res.ok) {
+      setStatusMsg(joined?.error?.message || 'Could not join table session');
+      return null;
+    }
+    const sid = joined.data.tableSession.id as string;
+    setTableSessionId(sid);
+    return sid;
+  };
+
   const handleAddToCart = async (productId: string) => {
-    if (!customerToken || !tableSessionId) {
-      setStatusMsg('Verify your mobile number first to add items to your table cart.');
+    if (!customerToken) {
+      setStatusMsg('Verify your mobile number first to order.');
       return;
     }
+    const sid = await ensureTableSession(customerToken);
+    if (!sid) return;
     try {
       const data = await customerFetch<{ cart: CartData }>('/api/v1/cart/items', {
         method: 'POST',
-        body: JSON.stringify({ tableSessionId, productId, quantity: 1 }),
+        body: JSON.stringify({ tableSessionId: sid, productId, quantity: 1 }),
       });
       setCart(data.cart);
     } catch (err) {
