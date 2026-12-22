@@ -121,43 +121,47 @@ export const OrdersKdsTab: React.FC<{ mode: 'orders' | 'kds' }> = ({ mode }) => 
             {orders.map((o) => {
               const action = NEXT_STATUS[o.status];
               return (
-                <tr key={o.id}>
-                  <td className="px-5 py-3 font-medium text-slate-900">{o.orderNumber}</td>
-                  <td className="px-5 py-3 text-slate-700">
-                    Table {o.tableSession.table.tableNumber}
+                <tr key={o.id} className="hover:bg-slate-50/70 transition-colors">
+                  <td className="px-5 py-3.5 whitespace-nowrap font-mono text-[11px] font-semibold text-slate-900">
+                    {o.orderNumber}
+                  </td>
+                  <td className="px-5 py-3.5 whitespace-nowrap text-slate-700">
+                    <div className="font-medium text-slate-900">Table {o.tableSession.table.tableNumber}</div>
                     <div className="text-[11px] text-slate-500">
                       {o.customer.fullName || o.customer.phone}
                     </div>
                   </td>
-                  <td className="px-5 py-3 text-slate-700">
+                  <td className="px-5 py-3.5 text-slate-700 max-w-xs">
                     {o.items.map((i) => `${i.quantity}x ${i.productNameSnap}`).join(', ')}
                   </td>
-                  <td className="px-5 py-3 font-medium text-slate-900">
+                  <td className="px-5 py-3.5 whitespace-nowrap font-semibold text-slate-900">
                     ₹{(o.totalInr / 100).toFixed(2)}
                   </td>
-                  <td className="px-5 py-3">
+                  <td className="px-5 py-3.5 whitespace-nowrap">
                     <Badge tone={o.status === 'SERVED' ? 'success' : o.status === 'CANCELLED' ? 'danger' : 'warning'}>
                       {o.status}
                     </Badge>
                   </td>
-                  <td className="px-5 py-3 space-x-2">
-                    {action && (
-                      <Button
-                        size="sm"
-                        onClick={() => transition.mutate({ id: o.id, status: action.next })}
-                      >
-                        {action.label}
-                      </Button>
-                    )}
-                    {['PLACED', 'ACCEPTED', 'PREPARING'].includes(o.status) && (
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() => transition.mutate({ id: o.id, status: 'CANCELLED' })}
-                      >
-                        Reject
-                      </Button>
-                    )}
+                  <td className="px-5 py-3.5 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      {action && (
+                        <Button
+                          size="sm"
+                          onClick={() => transition.mutate({ id: o.id, status: action.next })}
+                        >
+                          {action.label}
+                        </Button>
+                      )}
+                      {['PLACED', 'ACCEPTED', 'PREPARING'].includes(o.status) && (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => transition.mutate({ id: o.id, status: 'CANCELLED' })}
+                        >
+                          Reject
+                        </Button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );

@@ -96,13 +96,15 @@ export const BillingTab: React.FC = () => {
                   <td className="px-5 py-3 font-medium text-slate-900">Table {s.table.tableNumber}</td>
                   <td className="px-5 py-3 text-slate-600">{s.sessionCode}</td>
                   <td className="px-5 py-3 text-slate-700">{s.orders.length} orders</td>
-                  <td className="px-5 py-3 space-x-2">
-                    <Button size="sm" onClick={() => createCombinedBill.mutate(s.id)}>
-                      Generate Combined Bill
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => closeSession.mutate(s.id)}>
-                      Close Session
-                    </Button>
+                  <td className="px-5 py-3 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" onClick={() => createCombinedBill.mutate(s.id)}>
+                        Generate Combined Bill
+                      </Button>
+                      <Button size="sm" variant="secondary" onClick={() => closeSession.mutate(s.id)}>
+                        Close Session
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -137,21 +139,23 @@ export const BillingTab: React.FC = () => {
                   <td className="px-5 py-3">
                     <Badge tone={b.status === 'PAID' ? 'success' : 'warning'}>{b.status}</Badge>
                   </td>
-                  <td className="px-5 py-3 space-x-2">
-                    {b.status === 'DRAFT' && (
-                      <Button size="sm" onClick={() => approveBill.mutate(b.id)}>
-                        Approve Bill
-                      </Button>
-                    )}
-                    {b.status === 'APPROVED' && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => markCashPaid.mutate({ billId: b.id, amountInr: b.totalInr })}
-                      >
-                        Record Cash Paid
-                      </Button>
-                    )}
+                  <td className="px-5 py-3 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      {b.status === 'DRAFT' && (
+                        <Button size="sm" onClick={() => approveBill.mutate(b.id)}>
+                          Approve Bill
+                        </Button>
+                      )}
+                      {b.status === 'APPROVED' && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => markCashPaid.mutate({ billId: b.id, amountInr: b.totalInr })}
+                        >
+                          Record Cash Paid
+                        </Button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
