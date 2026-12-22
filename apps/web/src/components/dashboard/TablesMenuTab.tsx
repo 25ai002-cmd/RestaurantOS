@@ -212,17 +212,35 @@ export const TablesTab: React.FC = () => {
                               onClick={() => {
                                 const svg = document.querySelector(`#qr-wrap-${t.id} svg`);
                                 if (!svg) return;
-                                const blob = new Blob([svg.outerHTML], { type: 'image/svg+xml' });
-                                const url = URL.createObjectURL(blob);
-                                const a = document.createElement('a');
-                                a.href = url;
-                                a.download = `table-${t.tableNumber}-qr.svg`;
-                                a.click();
-                                URL.revokeObjectURL(url);
+                                const svgData = new XMLSerializer().serializeToString(svg);
+                                const img = new Image();
+                                const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+                                const url = URL.createObjectURL(svgBlob);
+                                img.onload = () => {
+                                  const canvas = document.createElement('canvas');
+                                  canvas.width = 512;
+                                  canvas.height = 560;
+                                  const ctx = canvas.getContext('2d');
+                                  if (!ctx) return;
+                                  ctx.fillStyle = '#ffffff';
+                                  ctx.fillRect(0, 0, canvas.width, canvas.height);
+                                  ctx.drawImage(img, 48, 32, 416, 416);
+                                  ctx.fillStyle = '#0f172a';
+                                  ctx.font = 'bold 28px Inter, system-ui, sans-serif';
+                                  ctx.textAlign = 'center';
+                                  ctx.fillText(`Table ${t.tableNumber}`, canvas.width / 2, 505);
+                                  URL.revokeObjectURL(url);
+                                  const pngUrl = canvas.toDataURL('image/png');
+                                  const a = document.createElement('a');
+                                  a.href = pngUrl;
+                                  a.download = `table-${t.tableNumber}-qr.png`;
+                                  a.click();
+                                };
+                                img.src = url;
                               }}
                               className="inline-flex items-center gap-1 text-[11px] text-slate-600 hover:text-slate-900"
                             >
-                              <Download className="h-3 w-3" /> Download SVG
+                              <Download className="h-3 w-3" /> Download QR
                             </button>
                           </div>
                         </div>
