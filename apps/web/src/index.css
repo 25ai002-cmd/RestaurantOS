@@ -5,6 +5,7 @@
 @layer base {
   html {
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 21px;
     color: #0f172a;
     background-color: #f8fafc;
   }
