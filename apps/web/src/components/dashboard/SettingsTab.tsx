@@ -27,19 +27,56 @@ export const SettingsTab: React.FC = () => {
   const queryClient = useQueryClient();
   const [hostname, setHostname] = useState('');
   const [googleReviewUrl, setGoogleReviewUrl] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [addressLine1, setAddressLine1] = useState('');
+  const [city, setCity] = useState('');
+  const [stateName, setStateName] = useState('');
+  const [postalCode, setPostalCode] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
   useQuery({
     queryKey: ['restaurant-profile-settings'],
     queryFn: async () => {
-      const data = await apiFetch<{ restaurant: { socialLinks?: { googleReviewUrl?: string } | null } }>(
-        '/api/v1/restaurant/profile',
-      );
+      const data = await apiFetch<{
+        restaurant: {
+          contactPhone?: string | null;
+          addressLine1?: string | null;
+          city?: string | null;
+          state?: string | null;
+          postalCode?: string | null;
+          socialLinks?: { googleReviewUrl?: string } | null;
+        };
+      }>('/api/v1/restaurant/profile');
+      if (data.restaurant.contactPhone) setContactPhone(data.restaurant.contactPhone);
+      if (data.restaurant.addressLine1) setAddressLine1(data.restaurant.addressLine1);
+      if (data.restaurant.city) setCity(data.restaurant.city);
+      if (data.restaurant.state) setStateName(data.restaurant.state);
+      if (data.restaurant.postalCode) setPostalCode(data.restaurant.postalCode);
       if (data.restaurant.socialLinks?.googleReviewUrl) {
         setGoogleReviewUrl(data.restaurant.socialLinks.googleReviewUrl);
       }
       return data.restaurant;
     },
+  });
+
+  const saveContactDetails = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/v1/restaurant/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          contactPhone: contactPhone.trim(),
+          addressLine1: addressLine1.trim(),
+          city: city.trim() || undefined,
+          state: stateName.trim() || undefined,
+          postalCode: postalCode.trim() || undefined,
+        }),
+      }),
+    onSuccess: () => {
+      setMsg('Restaurant contact details saved.');
+      queryClient.invalidateQueries({ queryKey: ['onboarding-status'] });
+      queryClient.invalidateQueries({ queryKey: ['restaurant-profile'] });
+    },
+    onError: (err) => setMsg(err instanceof ApiError ? err.message : 'Failed to save contact details'),
   });
 
   const saveGoogleReviewUrl = useMutation({
@@ -110,6 +147,60 @@ export const SettingsTab: React.FC = () => {
           {msg}
         </div>
       )}
+
+      <Card>
+        <CardHeader
+          title="Restaurant Contact & Address Details"
+          description="Completes the Profile contact details step in your onboarding checklist."
+        />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveContactDetails.mutate();
+          }}
+          className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2"
+        >
+          <Input
+            label="Contact Phone"
+            placeholder="+91 98765 43210"
+            value={contactPhone}
+            onChange={(e) => setContactPhone(e.target.value)}
+            required
+          />
+          <Input
+            label="Street Address"
+            placeholder="12 MG Road"
+            value={addressLine1}
+            onChange={(e) => setAddressLine1(e.target.value)}
+            required
+          />
+          <Input
+            label="City"
+            placeholder="Ahmedabad"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="State"
+              placeholder="Gujarat"
+              value={stateName}
+              onChange={(e) => setStateName(e.target.value)}
+            />
+            <Input
+              label="Postal Code"
+              placeholder="380001"
+              value={postalCode}
+              onChange={(e) => setPostalCode(e.target.value)}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <Button type="submit" size="sm" loading={saveContactDetails.isPending}>
+              Save Contact Details
+            </Button>
+          </div>
+        </form>
+      </Card>
 
       <Card>
         <CardHeader
