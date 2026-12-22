@@ -69,6 +69,7 @@ export const StorefrontPage: React.FC = () => {
   const { slug, qrToken } = useParams<{ slug?: string; qrToken?: string }>();
 
   const [customerToken, setCustomerToken] = useState<string | null>(null);
+  const [customerPhone, setCustomerPhone] = useState<string | null>(null);
   const [tableSessionId, setTableSessionId] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
@@ -127,6 +128,7 @@ export const StorefrontPage: React.FC = () => {
   const customerFetch = async <T,>(path: string, options: RequestInit = {}): Promise<T> => {
     const res = await fetch(`${API_BASE}${path}`, {
       ...options,
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         ...(customerToken ? { Authorization: `Bearer ${customerToken}` } : {}),
@@ -137,6 +139,59 @@ export const StorefrontPage: React.FC = () => {
     if (!res.ok) throw new ApiError(res.status, json?.error?.code || 'ERR', json?.error?.message || 'Failed');
     return json.data as T;
   };
+
+  // Auto-restore customer session from HttpOnly cookie on page load
+  useEffect(() => {
+    if (!branding?.slug || customerToken) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/customer/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ restaurantSlug: branding.slug }),
+        });
+        if (!res.ok || !active) return;
+        const json = await res.json();
+        const token = json?.data?.accessToken as string | undefined;
+        const phoneNum = json?.data?.customer?.phone as string | undefined;
+        if (!token || !active) return;
+        setCustomerToken(token);
+        if (phoneNum) setCustomerPhone(phoneNum);
+
+        if (qrToken) {
+          const joinRes = await fetch(`${API_BASE}/api/v1/sessions/join`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ qrToken }),
+          });
+          if (joinRes.ok && active) {
+            const joined = await joinRes.json();
+            const sid = joined.data.tableSession.id as string;
+            setTableSessionId(sid);
+            const cartRes = await fetch(`${API_BASE}/api/v1/cart?tableSessionId=${encodeURIComponent(sid)}`, {
+              credentials: 'include',
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            if (cartRes.ok && active) {
+              const cartJson = await cartRes.json();
+              setCart(cartJson.data.cart);
+            }
+          }
+        }
+      } catch {
+        // Not signed in yet
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [branding?.slug, qrToken, customerToken]);
 
   // Poll live orders & bills when customer is authenticated
   useEffect(() => {
@@ -197,11 +252,12 @@ export const StorefrontPage: React.FC = () => {
     if (!branding) return;
     setStatusMsg(null);
     try {
-      const data = await customerFetch<{ accessToken: string }>('/api/v1/customer/auth/verify-otp', {
+      const data = await customerFetch<{ accessToken: string; customer?: { phone: string } }>('/api/v1/customer/auth/verify-otp', {
         method: 'POST',
         body: JSON.stringify({ restaurantSlug: branding.slug, phone, otp }),
       });
       setCustomerToken(data.accessToken);
+      setCustomerPhone(data.customer?.phone || phone);
 
       if (qrToken) {
         const res = await fetch(`${API_BASE}/api/v1/sessions/join`, {
@@ -362,7 +418,10 @@ export const StorefrontPage: React.FC = () => {
             <div>
               <h1 className="text-base font-semibold">{branding.name}</h1>
               {contextQuery.data?.tableNumber && (
-                <p className="text-xs opacity-90">Table {contextQuery.data.tableNumber}</p>
+                <p className="text-xs opacity-90">
+                  Table {contextQuery.data.tableNumber}
+                  {customerPhone ? ` • Signed in (${customerPhone})` : ''}
+                </p>
               )}
             </div>
           </div>

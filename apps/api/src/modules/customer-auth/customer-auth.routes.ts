@@ -142,6 +142,14 @@ customerAuthRouter.post('/verify-otp', async (req: Request, res: Response, next:
       phone: customer.phone,
     });
 
+    res.cookie('ros_customer_refresh', refreshToken, {
+      httpOnly: true,
+      secure: env.COOKIE_SECURE,
+      sameSite: env.COOKIE_SAME_SITE,
+      expires: sessionExpires,
+      path: '/api/v1/customer/auth',
+    });
+
     res.json({
       success: true,
       data: {
@@ -151,6 +159,85 @@ customerAuthRouter.post('/verify-otp', async (req: Request, res: Response, next:
           phone: customer.phone,
           fullName: customer.fullName,
           restaurantId: restaurant.id,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+customerAuthRouter.post('/refresh', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const rawToken = req.cookies?.ros_customer_refresh;
+    if (!rawToken || typeof rawToken !== 'string') {
+      throw new UnauthorizedError('Customer refresh cookie missing');
+    }
+
+    const restaurantSlug = typeof req.body?.restaurantSlug === 'string' ? req.body.restaurantSlug.trim().toLowerCase() : '';
+    const tokenHash = sha256(rawToken);
+    const existing = await prisma.customerSession.findUnique({
+      where: { refreshTokenHash: tokenHash },
+      include: {
+        customer: {
+          include: { restaurant: { select: { id: true, slug: true, status: true } } },
+        },
+      },
+    });
+
+    if (
+      !existing ||
+      existing.revokedAt ||
+      existing.expiresAt < new Date() ||
+      existing.customer.restaurant.status === 'SUSPENDED' ||
+      (restaurantSlug && existing.customer.restaurant.slug !== restaurantSlug)
+    ) {
+      throw new UnauthorizedError('Customer session expired or invalid');
+    }
+
+    const newRefreshToken = generateOpaqueToken(32);
+    const newRefreshHash = sha256(newRefreshToken);
+    const sessionExpires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    const newSession = await prisma.$transaction(async (tx) => {
+      await tx.customerSession.update({
+        where: { id: existing.id },
+        data: { revokedAt: new Date() },
+      });
+      return tx.customerSession.create({
+        data: {
+          restaurantId: existing.restaurantId,
+          customerId: existing.customerId,
+          refreshTokenHash: newRefreshHash,
+          expiresAt: sessionExpires,
+        },
+      });
+    });
+
+    const accessToken = signCustomerAccessToken({
+      customerId: existing.customer.id,
+      sessionId: newSession.id,
+      restaurantId: existing.restaurantId,
+      phone: existing.customer.phone,
+    });
+
+    res.cookie('ros_customer_refresh', newRefreshToken, {
+      httpOnly: true,
+      secure: env.COOKIE_SECURE,
+      sameSite: env.COOKIE_SAME_SITE,
+      expires: sessionExpires,
+      path: '/api/v1/customer/auth',
+    });
+
+    res.json({
+      success: true,
+      data: {
+        accessToken,
+        customer: {
+          id: existing.customer.id,
+          phone: existing.customer.phone,
+          fullName: existing.customer.fullName,
+          restaurantId: existing.restaurantId,
         },
       },
     });

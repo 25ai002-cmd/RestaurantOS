@@ -43,6 +43,27 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; requireSuperAdmin?: 
   return <>{children}</>;
 };
 
+const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, activeRestaurant, isHydrated } = useAuthStore();
+
+  if (!isHydrated) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-xs text-slate-500">
+        Checking session...
+      </div>
+    );
+  }
+
+  if (user) {
+    if (user.isSuperAdmin && !activeRestaurant) {
+      return <Navigate to="/admin" replace />;
+    }
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <>{children}</>;
+};
+
 const AuthHydrator: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { setSession, clearSession, isHydrated } = useAuthStore();
 
@@ -82,8 +103,22 @@ export function App() {
       <BrowserRouter>
         <AuthHydrator>
           <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
+            <Route
+              path="/login"
+              element={
+                <PublicOnlyRoute>
+                  <LoginPage />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route
+              path="/register"
+              element={
+                <PublicOnlyRoute>
+                  <RegisterPage />
+                </PublicOnlyRoute>
+              }
+            />
             <Route path="/r/:slug" element={<StorefrontPage />} />
             <Route path="/q/:qrToken" element={<StorefrontPage />} />
             <Route
