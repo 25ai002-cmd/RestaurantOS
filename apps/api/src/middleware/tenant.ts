@@ -173,6 +173,7 @@ const publicRestaurantSelect = {
   welcomeMessage: true,
   menuLayout: true,
   guestBrowsingEnabled: true,
+  socialLinks: true,
   currency: true,
   timezone: true,
 } as const;

@@ -26,7 +26,33 @@ interface PlanRow {
 export const SettingsTab: React.FC = () => {
   const queryClient = useQueryClient();
   const [hostname, setHostname] = useState('');
+  const [googleReviewUrl, setGoogleReviewUrl] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
+
+  useQuery({
+    queryKey: ['restaurant-profile-settings'],
+    queryFn: async () => {
+      const data = await apiFetch<{ restaurant: { socialLinks?: { googleReviewUrl?: string } | null } }>(
+        '/api/v1/restaurant/profile',
+      );
+      if (data.restaurant.socialLinks?.googleReviewUrl) {
+        setGoogleReviewUrl(data.restaurant.socialLinks.googleReviewUrl);
+      }
+      return data.restaurant;
+    },
+  });
+
+  const saveGoogleReviewUrl = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/v1/restaurant/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          socialLinks: { googleReviewUrl: googleReviewUrl.trim() },
+        }),
+      }),
+    onSuccess: () => setMsg('Google Review link saved.'),
+    onError: (err) => setMsg(err instanceof ApiError ? err.message : 'Failed to save Google Review link'),
+  });
 
   const domainsQuery = useQuery({
     queryKey: ['tenant-domains'],
@@ -84,6 +110,33 @@ export const SettingsTab: React.FC = () => {
           {msg}
         </div>
       )}
+
+      <Card>
+        <CardHeader
+          title="Google Reviews Integration"
+          description="Set your official Google Review URL. Shown equally to all customers after they submit feedback."
+        />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveGoogleReviewUrl.mutate();
+          }}
+          className="flex gap-3 p-6 items-end"
+        >
+          <div className="flex-1">
+            <Input
+              label="Google Review URL"
+              type="url"
+              placeholder="https://g.page/r/YOUR_PLACE_ID/review"
+              value={googleReviewUrl}
+              onChange={(e) => setGoogleReviewUrl(e.target.value)}
+            />
+          </div>
+          <Button type="submit" loading={saveGoogleReviewUrl.isPending}>
+            Save Link
+          </Button>
+        </form>
+      </Card>
 
       <Card>
         <CardHeader

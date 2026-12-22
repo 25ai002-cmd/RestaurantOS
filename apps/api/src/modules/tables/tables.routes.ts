@@ -40,6 +40,7 @@ publicQrRouter.get('/qr/:qrToken', async (req: Request, res: Response, next: Nex
             welcomeTitle: true,
             welcomeMessage: true,
             guestBrowsingEnabled: true,
+            socialLinks: true,
             currency: true,
           },
         },

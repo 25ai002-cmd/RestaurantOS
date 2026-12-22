@@ -72,6 +72,7 @@ restaurantRouter.get(
             welcomeMessage: true,
             menuLayout: true,
             guestBrowsingEnabled: true,
+            socialLinks: true,
             taxRateBps: true,
             serviceChargeBps: true,
             createdAt: true,
@@ -101,6 +102,11 @@ const updateProfileSchema = z.object({
   fontFamily: z.enum(['Inter', 'Geist']).optional(),
   welcomeTitle: z.string().trim().max(150).optional(),
   welcomeMessage: z.string().trim().max(1000).optional(),
+  socialLinks: z
+    .object({
+      googleReviewUrl: z.string().trim().url().max(500).optional().or(z.literal('')),
+    })
+    .optional(),
 });
 
 restaurantRouter.patch(

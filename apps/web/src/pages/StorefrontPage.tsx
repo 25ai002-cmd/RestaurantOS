@@ -20,6 +20,7 @@ interface PublicBranding {
   backgroundColor: string;
   welcomeTitle: string | null;
   welcomeMessage: string | null;
+  socialLinks?: { googleReviewUrl?: string } | null;
 }
 
 interface PublicCategory {
@@ -596,6 +597,26 @@ export const StorefrontPage: React.FC = () => {
                 )}
               </div>
             ))}
+          </Card>
+        )}
+
+        {(hasPaidBill || myOrders.some((o) => o.status === 'SERVED')) && feedbackSent && branding.socialLinks?.googleReviewUrl && (
+          <Card className="p-5 space-y-2.5 border-emerald-200 bg-emerald-50/40">
+            <div className="text-sm font-semibold text-slate-900">Thank you for your feedback!</div>
+            <p className="text-xs text-slate-600">
+              Would you also like to share your review on Google?
+            </p>
+            <Button
+              size="sm"
+              onClick={async () => {
+                if (comment.trim() && navigator.clipboard) {
+                  await navigator.clipboard.writeText(comment.trim()).catch(() => {});
+                }
+                window.open(branding.socialLinks!.googleReviewUrl, '_blank', 'noopener,noreferrer');
+              }}
+            >
+              {comment.trim() ? 'Copy Comment & Open Google Reviews' : 'Open Google Reviews'}
+            </Button>
           </Card>
         )}
 
