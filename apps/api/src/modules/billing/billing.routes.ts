@@ -149,7 +149,7 @@ billingRouter.post(
             totalInr,
             snapshotData,
             billOrders: {
-              create: orders.map((o) => ({ restaurantId, orderId: o.id })),
+              create: orders.map((o) => ({ orderId: o.id })),
             },
           },
           include: { billOrders: true },

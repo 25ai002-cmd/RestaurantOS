@@ -71,7 +71,6 @@ ordersRouter.post('/', authenticateCustomer, async (req: Request, res: Response,
         subtotalInr += lineTotalInr;
 
         return {
-          restaurantId,
           productId: item.productId,
           productNameSnap: item.product.name,
           variantNameSnap: variant?.name ?? null,
