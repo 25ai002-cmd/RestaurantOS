@@ -401,6 +401,23 @@ export const StorefrontPage: React.FC = () => {
     }
   };
 
+  const handleCustomerLogout = async () => {
+    try {
+      await customerFetch('/api/v1/customer/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore
+    }
+    setCustomerToken(null);
+    setCustomerPhone(null);
+    setTableSessionId(null);
+    setCart(null);
+    setMyOrders([]);
+    setMyBills([]);
+    setOtpSent(false);
+    setOtp('');
+    setStatusMsg('Signed out. You can verify another mobile number.');
+  };
+
   if (contextQuery.isLoading) {
     return <div className="p-8 text-center text-xs text-slate-500">Loading storefront...</div>;
   }
@@ -452,7 +469,18 @@ export const StorefrontPage: React.FC = () => {
               )}
             </div>
           </div>
-          <Badge tone={branding.status === 'ACTIVE' ? 'success' : 'warning'}>{branding.status}</Badge>
+          <div className="flex items-center gap-2">
+            {customerPhone && (
+              <button
+                type="button"
+                onClick={handleCustomerLogout}
+                className="rounded-md bg-white/15 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/25"
+              >
+                Switch Number
+              </button>
+            )}
+            <Badge tone={branding.status === 'ACTIVE' ? 'success' : 'warning'}>{branding.status}</Badge>
+          </div>
         </div>
       </header>
 

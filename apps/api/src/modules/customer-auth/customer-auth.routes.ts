@@ -260,3 +260,16 @@ customerAuthRouter.get('/me', authenticateCustomer, async (req: Request, res: Re
     next(err);
   }
 });
+
+customerAuthRouter.post('/logout', authenticateCustomer, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    await prisma.customerSession.updateMany({
+      where: { id: req.customerAuth!.sessionId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    res.clearCookie('ros_customer_refresh', { path: '/api/v1/customer/auth' });
+    res.json({ success: true, data: { loggedOut: true } });
+  } catch (err) {
+    next(err);
+  }
+});
