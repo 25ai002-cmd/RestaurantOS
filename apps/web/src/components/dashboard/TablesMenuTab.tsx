@@ -59,13 +59,15 @@ export const TablesTab: React.FC = () => {
     queryFn: () => apiFetch<{ tables: TableRow[] }>('/api/v1/tables'),
   });
 
+  const nextDefaultNumber = String((tablesQuery.data?.tables.length ?? 0) + 1);
+
   const createTable = useMutation({
     mutationFn: () =>
       apiFetch('/api/v1/tables', {
         method: 'POST',
         body: JSON.stringify({
           branchId: branchId || branchesQuery.data?.[0]?.id,
-          tableNumber: tableNumber.trim() || 'T-01',
+          tableNumber: tableNumber.trim() || nextDefaultNumber,
           capacity: Number(capacity),
           count: Number(tableCount) || 1,
         }),
@@ -76,6 +78,15 @@ export const TablesTab: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['tables'] });
       queryClient.invalidateQueries({ queryKey: ['onboarding-status'] });
     },
+  });
+
+  const renameTable = useMutation({
+    mutationFn: ({ id, newNumber }: { id: string; newNumber: string }) =>
+      apiFetch(`/api/v1/tables/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ tableNumber: newNumber }),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tables'] }),
   });
 
   const rotateQr = useMutation({
@@ -110,10 +121,9 @@ export const TablesTab: React.FC = () => {
           </div>
           <Input
             label={Number(tableCount) > 1 ? 'Start Table No.' : 'Table Number'}
-            placeholder="T-01"
+            placeholder={nextDefaultNumber}
             value={tableNumber}
             onChange={(e) => setTableNumber(e.target.value)}
-            required={Number(tableCount) <= 1}
           />
           <Input
             label="Capacity"
@@ -158,7 +168,19 @@ export const TablesTab: React.FC = () => {
                 return (
                   <tr key={t.id}>
                     <td className="px-5 py-3 font-medium text-slate-900">
-                      {t.tableNumber} ({t.capacity} seats)
+                      <div>Table {t.tableNumber} ({t.capacity} seats)</div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = window.prompt('Enter new table number:', t.tableNumber);
+                          if (next && next.trim() && next.trim() !== t.tableNumber) {
+                            renameTable.mutate({ id: t.id, newNumber: next.trim() });
+                          }
+                        }}
+                        className="mt-0.5 text-[11px] font-normal text-slate-500 underline hover:text-slate-900"
+                      >
+                        Rename
+                      </button>
                     </td>
                     <td className="px-5 py-3 text-slate-700">{t.branch.name}</td>
                     <td className="px-5 py-3">

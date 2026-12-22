@@ -208,3 +208,43 @@ tablesRouter.post(
     }
   },
 );
+
+const updateTableSchema = z.object({
+  tableNumber: z.string().trim().min(1).max(30).optional(),
+  capacity: z.coerce.number().int().min(1).max(50).optional(),
+});
+
+tablesRouter.patch(
+  '/:id',
+  requirePermission('tables:write'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const restaurantId = req.tenant!.restaurantId;
+      const id = req.params.id as string;
+      const input = updateTableSchema.parse(req.body);
+
+      const table = await withTenantScope(restaurantId, async (tx) => {
+        const found = await tx.restaurantTable.findFirst({ where: { id, restaurantId } });
+        if (!found) throw new NotFoundError('Table not found');
+
+        if (input.tableNumber && input.tableNumber !== found.tableNumber) {
+          const dup = await tx.restaurantTable.findUnique({
+            where: {
+              branchId_tableNumber: { branchId: found.branchId, tableNumber: input.tableNumber },
+            },
+          });
+          if (dup) throw new ConflictError(`Table ${input.tableNumber} already exists in this branch`);
+        }
+
+        return tx.restaurantTable.update({
+          where: { id },
+          data: input,
+        });
+      });
+
+      res.json({ success: true, data: { table } });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
