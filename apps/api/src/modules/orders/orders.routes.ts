@@ -135,14 +135,21 @@ export function isWithinCancelWindow(createdAt: Date, now = new Date()): boolean
 }
 
 /**
- * Customer: view personal order history in this restaurant
+ * Customer: view orders for their current active table session only
+ * (closed/paid sessions are hidden from customer view while preserved for restaurant analytics/billing)
  */
 ordersRouter.get('/my', authenticateCustomer, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { restaurantId, customerId } = req.customerAuth!;
+    const tableSessionId = typeof req.query.tableSessionId === 'string' ? req.query.tableSessionId : undefined;
     const orders = await withTenantScope(restaurantId, (tx) =>
       tx.order.findMany({
-        where: { restaurantId, customerId },
+        where: {
+          restaurantId,
+          customerId,
+          ...(tableSessionId ? { tableSessionId } : {}),
+          tableSession: { status: { in: ['ACTIVE', 'BILLING_PENDING'] } },
+        },
         include: { items: true, statusHistory: { orderBy: { createdAt: 'asc' } } },
         orderBy: { createdAt: 'desc' },
       }),

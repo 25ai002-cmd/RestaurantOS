@@ -9,15 +9,18 @@ import { ConflictError, NotFoundError, ValidationError } from '../../utils/error
 export const billingRouter = Router();
 
 /**
- * Customer: view approved/paid bills for their orders
+ * Customer: view approved/paid bills for their current active table session only
  */
 billingRouter.get('/my', authenticateCustomer, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { restaurantId, customerId } = req.customerAuth!;
+    const tableSessionId = typeof req.query.tableSessionId === 'string' ? req.query.tableSessionId : undefined;
     const bills = await withTenantScope(restaurantId, (tx) =>
       tx.bill.findMany({
         where: {
           restaurantId,
+          ...(tableSessionId ? { tableSessionId } : {}),
+          tableSession: { status: { in: ['ACTIVE', 'BILLING_PENDING'] } },
           status: { in: ['APPROVED', 'PARTIALLY_PAID', 'PAID'] },
           OR: [
             { customerId },

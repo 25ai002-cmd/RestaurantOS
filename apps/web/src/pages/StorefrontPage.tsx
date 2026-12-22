@@ -194,15 +194,16 @@ export const StorefrontPage: React.FC = () => {
     };
   }, [branding?.slug, qrToken, customerToken]);
 
-  // Poll live orders & bills when customer is authenticated
+  // Poll live orders & bills for the current active table session only
   useEffect(() => {
-    if (!customerToken) return;
+    if (!customerToken || !tableSessionId) return;
     let active = true;
     const sync = async () => {
       try {
+        const qs = `?tableSessionId=${encodeURIComponent(tableSessionId)}`;
         const [ordRes, billRes] = await Promise.all([
-          customerFetch<{ orders: CustomerOrder[] }>('/api/v1/orders/my'),
-          customerFetch<{ bills: CustomerBill[] }>('/api/v1/bills/my'),
+          customerFetch<{ orders: CustomerOrder[] }>(`/api/v1/orders/my${qs}`),
+          customerFetch<{ bills: CustomerBill[] }>(`/api/v1/bills/my${qs}`),
         ]);
         if (active) {
           setMyOrders(ordRes.orders);
@@ -218,7 +219,7 @@ export const StorefrontPage: React.FC = () => {
       active = false;
       clearInterval(timer);
     };
-  }, [customerToken]);
+  }, [customerToken, tableSessionId]);
 
   // Fetch randomized feedback suggestions when rating changes
   useEffect(() => {
